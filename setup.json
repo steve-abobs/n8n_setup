@@ -1,0 +1,123 @@
+{
+  "name": "Webhook → IF → Bitrix24/Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "lead-in",
+        "options": {}
+      },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200, 300],
+      "webhookDescription": "Принимает POST с данными лида"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [],
+          "string": [
+            {
+              "value1": "={{$json[\"product\"]}}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "name": "IF Product Exists",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://<your_bitrix24_domain>/rest/<user_id>/<webhook_token>/crm.lead.add.json",
+        "method": "POST",
+        "sendBody": true,
+        "options": {},
+        "bodyParametersJson": "={\"fields\": {\"TITLE\": \"Новый лид с сайта\", \"NAME\": $json[\"name\"], \"PHONE\": [{\"VALUE\": $json[\"phone\"], \"VALUE_TYPE\": \"WORK\"}], \"EMAIL\": [{\"VALUE\": $json[\"email\"], \"VALUE_TYPE\": \"WORK\"}], \"COMMENTS\": $json[\"comment\"], \"UF_CRM_PRODUCT\": $json[\"product\"]}, \"params\": {\"REGISTER_SONET_EVENT\": \"Y\"}}"
+      },
+      "name": "Create Lead in Bitrix24",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [660, 180]
+    },
+    {
+      "parameters": {
+        "url": "https://api.telegram.org/bot<YOUR_TELEGRAM_BOT_TOKEN>/sendMessage",
+        "method": "POST",
+        "sendBody": true,
+        "bodyParametersJson": "{\"chat_id\": \"<YOUR_CHAT_ID>\", \"text\": \"❗ Получен лид без поля product. Имя: {{$json[\"name\"]}}, Телефон: {{$json[\"phone\"]}}\"}"
+      },
+      "name": "Send Telegram Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [660, 420]
+    },
+    {
+      "parameters": {
+        "responseMode": "onReceived",
+        "responseData": "={{$json}}",
+        "responseContentType": "application/json",
+        "options": {}
+      },
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [900, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "IF Product Exists",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Product Exists": {
+      "main": [
+        [
+          {
+            "node": "Create Lead in Bitrix24",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Lead in Bitrix24": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Telegram Alert": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
